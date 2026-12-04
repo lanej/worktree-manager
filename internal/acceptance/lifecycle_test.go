@@ -252,6 +252,41 @@ func TestCallerResponses(t *testing.T) {
 	}
 }
 
+func TestAgentStatusAndOwnerLookup(t *testing.T) {
+	f := newFixture(t)
+	lifecycleInit(f)
+	f.env["PI_SESSION_ID"] = "lead-session"
+
+	created := f.call("create", "--owner-id", "allocation-owner")
+	status := f.decodeResult(f.run(f.binary, "status"))
+	lifecycleRow(t, status, "tasks", "id", created["id"])
+
+	registry := filepath.Join(f.env["XDG_STATE_HOME"], "git-worktree-policy", "repositories")
+	f.write(filepath.Join(registry, "unavailable.json"), `{"common_gitdir":"/missing-worktree-manager-test-repository"}`)
+	global := f.decodeResult(f.fail(f.binary, "status"))
+	lifecycleCheck(t, global["complete"] == false, "global status hid unavailable repository: %v", global)
+
+	scoped := f.decodeResult(f.run(f.binary, "status", "--owner-id", "allocation-owner"))
+	row := lifecycleRow(t, scoped, "tasks", "id", created["id"])
+	lifecycleCheck(t, scoped["complete"] == true && row["observation"] == "available", "owner status did not confirm checkout: %v", scoped)
+
+	absent := f.decodeResult(f.run(f.binary, "status", "--owner-id", "another-allocation"))
+	lifecycleCheck(t, absent["complete"] == true && len(lifecycleRows(t, absent["tasks"])) == 0, "owner status did not confirm the empty result: %v", absent)
+
+	path := lifecycleString(t, created, "path")
+	if err := os.Rename(path, path+"-offline"); err != nil {
+		t.Fatal(err)
+	}
+
+	unknown := f.decodeResult(f.fail(f.binary, "status", "--owner-id", "allocation-owner"))
+	row = lifecycleRow(t, unknown, "tasks", "id", created["id"])
+	lifecycleCheck(t, unknown["complete"] == false && row["observation"] == "identity_unverified" && row["observation_error"] != nil, "owner status treated an unreadable registration as absent: %v", unknown)
+
+	bad := f.fail(f.binary, "status", "--owner-id=")
+	problem := lifecycleObject(t, lifecycleJSON(t, bad.stdout)["error"])
+	lifecycleCheck(t, bad.code == 2 && problem["code"] == "invalid_arguments", "invalid owner lost its error envelope: %v", bad)
+}
+
 func TestCallerConflicts(t *testing.T) {
 	f := newFixture(t)
 	lifecycleInit(f)

@@ -700,6 +700,13 @@ func (p *policy) taskReports(tasks []task) ([]map[string]any, error) {
 
 			dir, dirErr := p.gitDirAt(string(path))
 			if dirErr != nil {
+				// rationale: Git can retain a registration even when the checkout cannot be opened.
+				if path == t.Path || checkout["locked"] == gitText("worktree-manager:"+t.ID) ||
+					checkout["branch"] == gitText("refs/heads/"+string(t.Branch)) {
+					row["observation"] = "identity_unverified"
+					row["observation_error"] = dirErr.Error()
+				}
+
 				continue
 			}
 
@@ -717,7 +724,9 @@ func (p *policy) taskReports(tasks []task) ([]map[string]any, error) {
 			}
 
 			if matches {
+				delete(row, "observation_error")
 				row["observed_path"] = path
+
 				if branch, named := checkout["branch"].(gitText); named {
 					row["observed_branch"] = gitText(strings.TrimPrefix(string(branch), "refs/heads/"))
 				}
