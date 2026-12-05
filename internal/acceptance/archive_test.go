@@ -34,6 +34,7 @@ func TestArchiveCleanup(t *testing.T) {
 	f.run("sqlite3", database, fmt.Sprintf("INSERT INTO threads VALUES ('archive-owner',%s,1,%d,%d);", sqlLiteral(f.repo), now, now))
 	row := lifecycleRow(t, f.call("status"), "tasks", "id", id)
 	lifecycleCheck(t, row["state"] == "active" && row["owner_status"] == "archived", "status confused task protection with owner archival: %v", row)
+
 	filtered := f.run(f.binary, "status", "--owner-id", "archive-owner").stdout
 	lifecycleCheck(t, strings.Contains(filtered, "Owner status: archived"), "filtered owner status omitted Codex archival: %s", filtered)
 

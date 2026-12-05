@@ -317,11 +317,12 @@ func (p *policy) activeAt(path, forceTaskID string) (bool, error) {
 
 		if forceTaskID == t.ID && owner == t.ID && gitdir == string(t.GitDir) && common == string(t.Common) &&
 			(t.State == taskActive || (t.State == taskFinished && t.ArchiveRetired)) {
-			if err := verifyRegistrationBacklink(gitdir, path); err != nil {
-				return true, err
+			if backlinkErr := verifyRegistrationBacklink(gitdir, path); backlinkErr != nil {
+				return true, backlinkErr
 			}
 
 			forceTargetVerified = true
+
 			continue
 		}
 
