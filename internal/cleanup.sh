@@ -1343,7 +1343,7 @@ for (( i=0; i<${#to_remove[@]}; i++ )); do
             fi
             released_task_lock=1
             if ! "$WORKTREE_MANAGER_EXECUTABLE" internal-task-check "$path"; then
-                echo "Retaining $path: task identity or protection changed after unlock" >&2
+                echo "Retaining $path: task identity or protection changed after its manager lock was released" >&2
                 errors=$(( errors + 1 ))
                 continue
             fi
